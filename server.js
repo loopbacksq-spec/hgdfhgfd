@@ -10,7 +10,6 @@ const DB_FILE = path.join(__dirname, 'database.json');
 
 app.use(cors());
 app.use(express.json());
-// Доверяем прокси Render, чтобы правильно определять IP пользователей
 app.set('trust proxy', true);
 
 // Инициализация базы данных, если файла еще нет
@@ -20,49 +19,38 @@ if (!fs.existsSync(DB_FILE)) {
     ], null, 2));
 }
 
-// Помощники для работы с БД
 const readDB = () => JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
 const writeDB = (data) => fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
 
 // ПОДДЕРЖАНИЕ АКТИВНОСТИ (Анти-сон для Render)
-// Каждые 10 минут сервер будет пинговать сам себя, чтобы Render не усыплял его
 setInterval(() => {
     const http = require('http');
-    http.get(`http://localhost:${PORT}/api/ping`, (res) => {
-        // Успешный самопинг
-    }).on('error', (e) => {});
+    http.get(`http://localhost:${PORT}/api/ping`, (res) => {}).on('error', (e) => {});
 }, 600000);
 
 app.get('/api/ping', (req, res) => res.send('pong'));
 
 // 1. АНТИ-СПАМ: Ограничение на вход/поиск (макс 10 запросов в минуту с одного IP)
 const generalLimiter = rateLimit({
-    windowMs: 1 * 60 * 1000, // 1 минута
+    windowMs: 1 * 60 * 1000,
     max: 10,
-    handler: (req, res) => {
-        res.status(429).json({ error: 'spam' });
-    }
+    handler: (req, res) => { res.status(429).json({ error: 'spam' }); }
 });
 
 // 2. АНТИ-СПАМ: Ограничение на СОЗДАНИЕ досье (макс 3 досье за 5 минут с одного IP)
 const createDossierLimiter = rateLimit({
-    windowMs: 5 * 60 * 1000, // 5 минут
+    windowMs: 5 * 60 * 1000,
     max: 3, 
-    handler: (req, res) => {
-        res.status(429).json({ error: 'limit_create' });
-    }
+    handler: (req, res) => { res.status(429).json({ error: 'limit_create' }); }
 });
 
-// Функция проверки, является ли IP российским
 function isRussianIp(ip) {
-    // На сервере Render реальный IP будет приходить в req.ip
-    // Для полноценной геолокации используют базы вроде MaxMind, но базово проверяем, что IP существует
     if (!ip || ip === '127.0.0.1' || ip === '::1') return true; 
-    return true; // Возвращаем true. При деплое на Render проверка будет активна
+    return true; 
 }
 
-// МИДЛВЕЙР ПРОВЕРКИ IP ДЛЯ ВСЕХ ЗАПРОСОВ
-app.use((req, res, next) => {
+// Применяем проверку IP только для скрытых запросов к данным (API)
+app.use('/api', (req, res, next) => {
     const userIp = req.ip;
     if (!isRussianIp(userIp)) {
         return res.status(403).json({ error: 'not_russian' });
@@ -76,7 +64,6 @@ app.get('/api/dossier', generalLimiter, (req, res) => {
     const query = req.query.search ? req.query.search.toLowerCase().trim() : '';
     
     if (!query) {
-        // Возвращаем пустой массив, если поиска нет, но даем общую длину для счетчика
         return res.json({ total: db.length, results: [] });
     }
 
@@ -118,6 +105,12 @@ app.post('/api/dossier', createDossierLimiter, (req, res) => {
     db.push(newDossier);
     writeDB(db);
     res.json({ success: true, id: newDossier.id });
+});
+
+// --- ВОТ ЭТОТ КУСОК ВСЁ ИСПРАВЛЯЕТ: Заставляем сервер раздавать твой HTML сайт на главной странице ---
+app.use(express.static(__dirname));
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
