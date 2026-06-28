@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Комарики.рф — Поиск героев</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --card-bg: #141414;
+            --accent-color: #ffffff;
+            --text-main: #e0e0e0;
+            --text-muted: #666666;
+            --border-color: #222222;
+        }
+
+        /* Запрет выделения текста */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#1a1a1a 15%, transparent 16%);
+            background-size: 16px 16px;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+
+        /* 3D Эффект для контейнеров */
+        .perspective-container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .isometric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 40px 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7), 0 5px 15px rgba(255,255,255,0.03);
+            transform: rotateX(4deg) rotateY(-4deg);
+            transition: transform 0.4s ease, box-shadow 0.4s ease;
+            width: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .isometric-card {
+                transform: rotateX(2deg) rotateY(-2deg);
+                padding: 25px 20px;
+            }
+            body {
+                justify-content: start;
+                padding-top: 20px;
+            }
+        }
+
+        .isometric-card:hover {
+            transform: rotateX(1deg) rotateY(-1deg);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.9), 0 5px 20px rgba(255,255,255,0.05);
+        }
+
+        /* Экраны проверки */
+        .screen {
+            display: none;
+            width: 100%;
+            text-align: center;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        /* Стили проверки безопасности */
+        .loader {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--border-color);
+            border-top: 2px solid var(--accent-color);
+            border-radius: 50%;
+            margin: 20px auto;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-text {
+            color: #ff4444;
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+
+        /* Главное меню */
+        .site-title {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        @media (max-width: 480px) {
+            .site-title { font-size: 1.8rem; }
+        }
+
+        .site-subtitle {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 25px;
+        }
+
+        /* Флаг России (минималистичный 3D) */
+        .flag-ru {
+            width: 110px;
+            height: 66px;
+            margin: 0 auto 30px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 5px 10px 20px rgba(0,0,0,0.5);
+            transform: rotateZ(-2deg) rotateX(10deg);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .flag-stripe { height: 33.33%; width: 100%; }
+        .stripe-white { background: #ffffff; }
+        .stripe-blue { background: #0039a6; }
+        .stripe-red { background: #d52b1e; }
+
+        /* Поисковая строка и кнопка + */
+        .search-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .input-field {
+            flex: 1;
+            background: #0d0d0d;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px 16px;
+            color: var(--accent-color);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+        }
+
+        .input-field:focus {
+            border-color: #444;
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 8px;
+            padding: 0 22px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 480px) {
+            .search-container .btn { padding: 0 18px; }
+        }
+
+        .btn:pointerhover {
+            transform: translateZ(3px);
+        }
+        .btn:active {
+            opacity: 0.8;
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: #1c1c1c;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 14px 20px;
+            font-size: 1rem;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        /* Форма создания досье */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            text-align: left;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 600px) {
+            .form-grid { grid-template-columns: 1fr; }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        /* Результаты поиска */
+        .results-container {
+            text-align: left;
+            margin-top: 20px;
+            max-height: 260px;
+            overflow-y: auto;
+            padding-right: 5px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .dossier-preview {
+            background: #181818;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .dossier-preview:hover {
+            background: #202020;
+        }
+
+        .dossier-preview h4 {
+            font-size: 1.05rem;
+            margin-bottom: 4px;
+        }
+
+        .dossier-preview p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Карта одного досье */
+        .dossier-full {
+            text-align: left;
+        }
+
+        .dossier-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+        }
+
+        .share-box {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        .share-link {
+            flex: 1;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            background: #111;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            word-break: break-all;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .btn-copy {
+            background: #222;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 0 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .btn-copy:active {
+            background: #333;
+        }
+
+        .info-row {
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+            display: flex;
+            flex-direction: row;
+        }
+        @media (max-width: 480px) {
+            .info-row {
+                flex-direction: column;
+                gap: 2px;
+                margin-bottom: 10px;
+            }
+        }
+
+        .info-row span {
+            color: var(--text-muted);
+            display: inline-block;
+            width: 130px;
+            flex-shrink: 0;
+        }
+
+        /* Подвал сайта */
+        .counter-footer {
+            margin-top: 35px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+<div class="perspective-container">
+    <div class="isometric-card">
+
+        <!-- 1. ЭКРАН ПРОВЕРКИ -->
+        <div id="screen-check" class="screen active">
+            <h2 class="site-title" style="font-size: 1.8rem;">Комарики.рф</h2>
+            <p class="site-subtitle">Проверка защищенного соединения...</p>
+            <div class="loader"></div>
+            <p id="check-status" style="font-size: 0.9rem; color: var(--text-muted);">Анализ сетевой активности и геопозиции...</p>
+        </div>
+
+        <!-- 2. ЭКРАН ОШИБКИ БЕЗОПАСНОСТИ -->
+        <div id="screen-error" class="screen">
+            <h2 class="site-title" style="font-size: 1.8rem; color: #ff4444;">Доступ ограничен</h2>
+            <div style="margin: 30px 0;" class="error-text" id="error-message"></div>
+        </div>
+
+        <!-- 3. ГЛАВНЫЙ ЭКРАН -->
+        <div id="screen-main" class="screen">
+            <p style="font-size: 0.75rem; letter-spacing: 2px; color: var(--text-muted); margin-bottom: 5px; text-transform: uppercase;">Найди своего героя!</p>
+            <h1 class="site-title">Комарики.рф</h1>
+            <p class="site-subtitle">Глобальная база данных и верификация</p>
+
+            <div class="flag-ru">
+                <div class="flag-stripe stripe-white"></div>
+                <div class="flag-stripe stripe-blue"></div>
+                <div class="flag-stripe stripe-red"></div>
+            </div>
+
+            <div class="search-container">
+                <input type="text" id="search-input" class="input-field" placeholder="Поиск по ФИО, СНИЛС, телефону, адресу, IP...">
+                <button class="btn" onclick="showScreen('screen-create')">+</button>
+            </div>
+
+            <div class="results-container" id="search-results">
+                <!-- Сюда выводятся результаты -->
+            </div>
+
+            <div class="counter-footer">
+                Записей в системе: <span id="total-count" style="color: var(--accent-color); font-weight: bold;">0</span>
+            </div>
+        </div>
+
+        <!-- 4. ЭКРАН СОЗДАНИЯ ДОСЬЕ -->
+        <div id="screen-create" class="screen">
+            <h2 class="site-title" style="font-size: 1.5rem; margin-bottom: 20px;">Создание записи</h2>
+            
+            <form id="dossier-form" onsubmit="saveDossier(event)">
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label>ФИО</label>
+                        <input type="text" id="f-fio" class="input-field" required maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Возраст</label>
+                        <input type="number" id="f-age" class="input-field" min="0" max="150">
+                    </div>
+                    <div class="form-group">
+                        <label>Телефон</label>
+                        <input type="text" id="f-phone" class="input-field" maxlength="20" placeholder="+7...">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Адрес проживания</label>
+                        <input type="text" id="f-address" class="input-field" maxlength="200">
+                    </div>
+                    <div class="form-group">
+                        <label>СНИЛС</label>
+                        <input type="text" id="f-snils" class="input-field" maxlength="14" placeholder="000-000-000 00">
+                    </div>
+                    <div class="form-group">
+                        <label>ИНН</label>
+                        <input type="text" id="f-inn" class="input-field" maxlength="12">
+                    </div>
+                    <div class="form-group">
+                        <label>IP Адрес</label>
+                        <input type="text" id="f-ip" class="input-field" maxlength="45">
+                    </div>
+                    <div class="form-group">
+                        <label>Telegram</label>
+                        <input type="text" id="f-tg" class="input-field" maxlength="50" placeholder="@username">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Родители / Родственники</label>
+                        <input type="text" id="f-parents" class="input-field" maxlength="200">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Ссылки на соцсети</label>
+                        <input type="text" id="f-socials" class="input-field" placeholder="VK, OK, и т.д.">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Дополнительная информация</label>
+                        <textarea id="f-info" class="input-field" style="height: 80px; resize: none;" maxlength="1000"></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn" style="width:100%; padding: 15px; font-size: 1rem;">Опубликовать досье</button>
+            </form>
+            <button class="btn btn-secondary" onclick="showScreen('screen-main')">Отмена</button>
+        </div>
+
+        <!-- 5. ЭКРАН ПРОСМОТРА ДОСЬЕ -->
+        <div id="screen-view" class="screen">
+            <div class="dossier-full" id="dossier-content">
+                <!-- Контент генерируется динамически -->
+            </div>
+            <button class="btn btn-secondary" onclick="cleanUrlAndGoHome()">Вернуться на главную</button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ВСТАВЬ СЮДА ССЫЛКУ НА СВОЙ СЕРВЕР ПОСЛЕ ДЕПЛОЯ НА RENDER
+    const API_URL = "http://localhost:3000"; 
+
+    // Обработка ошибок ответов от сервера (Анти-спам, Защита по IP)
+    function handleServerError(errType) {
+        const errMsg = document.getElementById('error-message');
+        showScreen('screen-error');
+        
+        if (errType === 'spam') {
+            errMsg.innerHTML = "Простите, попробуйте позже зайти. Превышен лимит активности со стороны вашего IP.";
+        } else if (errType === 'limit_create') {
+            errMsg.innerHTML = "Защита от спама: нельзя создавать больше 3 досье за 5 минут. Попробуйте позже.";
+        } else if (errType === 'not_russian') {
+            errMsg.innerHTML = "Извините, выключите VPN или поменяйте браузер для захода на сайт. Доступ только для RU IP.";
+        } else {
+            errMsg.innerHTML = "Произошла ошибка сетевого экрана. Попробуйте обновить страницу.";
+        }
+    }
+
+    // Инициализация при старте сайта
+    (async function systemCheck() {
+        try {
+            // Проверяем статус через API и получаем количество записей
+            const res = await fetch(`${API_URL}/api/dossier`);
+            if (!res.ok) {
+                const errData = await res.json();
+                handleServerError(errData.error);
+                return;
+            }
+            const data = await res.json();
+            document.getElementById('total-count').innerText = data.total;
+
+            // Если есть хэш досье — открываем его напрямую с сервера
+            if (window.location.hash.startsWith('#/dossier/')) {
+                const dossierId = window.location.hash.replace('#/dossier/', '');
+                showDossierById(dossierId);
+            } else {
+                showScreen('screen-main');
+            }
+        } catch (e) {
+            handleServerError('network_error');
+        }
+    })();
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        if(screenId === 'screen-main') {
+            document.getElementById('search-input').value = '';
+            renderResults([]);
+            // Обновляем счетчик при возврате на главную
+            fetch(`${API_URL}/api/dossier`)
+                .then(r => r.json())
+                .then(data => document.getElementById('total-count').innerText = data.total)
+                .catch(() => {});
+        }
+    }
+
+    // Опубликовать досье на сервер онлайн
+    async function saveDossier(e) {
+        e.preventDefault();
+        
+        const payload = {
+            fio: document.getElementById('f-fio').value,
+            age: document.getElementById('f-age').value,
+            phone: document.getElementById('f-phone').value,
+            address: document.getElementById('f-address').value,
+            snils: document.getElementById('f-snils').value,
+            inn: document.getElementById('f-inn').value,
+            ip: document.getElementById('f-ip').value,
+            tg: document.getElementById('f-tg').value,
+            parents: document.getElementById('f-parents').value,
+            socials: document.getElementById('f-socials').value,
+            info: document.getElementById('f-info').value
+        };
+
+        try {
+            const res = await fetch(`${API_URL}/api/dossier`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                const errData = await res.json();
+                handleServerError(errData.error);
+                return;
+            }
+
+            const data = await res.json();
+            document.getElementById('dossier-form').reset();
+            showDossierById(data.id);
+        } catch(e) {
+            handleServerError('network_error');
+        }
+    }
+
+    // Живой профессиональный поиск по серверной базе данных
+    document.getElementById('search-input').addEventListener('input', async function(e) {
+        const query = e.target.value.toLowerCase().trim();
+        if (!query) {
+            renderResults([]);
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API_URL}/api/dossier?search=${encodeURIComponent(query)}`);
+            if (!res.ok) {
+                const errData = await res.json();
+                handleServerError(errData.error);
+                return;
+            }
+            const data = await res.json();
+            renderResults(data.results);
+        } catch(e) {}
+    });
+
+    function renderResults(results) {
+        const container = document.getElementById('search-results');
+        container.innerHTML = '';
+
+        if (results.length === 0) {
+            if (document.getElementById('search-input').value.trim() !== '') {
+                container.innerHTML = '<p style="color: var(--text-muted); text-align:center; font-size:0.9rem;">Совпадений не найдено</p>';
+            }
+            return;
+        }
+
+        results.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'dossier-preview';
+            div.onclick = () => showDossierById(item.id);
+            div.innerHTML = `
+                <h4>${item.fio}</h4>
+                <p>${item.phone ? 'Тел: ' + item.phone : ''} ${item.snils ? ' | СНИЛС: ' + item.snils : ''}</p>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    // Загрузка анкеты с сервера по ID
+    async function showDossierById(id) {
+        try {
+            const res = await fetch(`${API_URL}/api/dossier/${id}`);
+            if (!res.ok) {
+                alert('Запись не найдена на сервере');
+                cleanUrlAndGoHome();
+                return;
+            }
+            const data = await res.json();
+            const dossier = data.dossier;
+
+            window.location.hash = `/dossier/${id}`;
+            const shareUrl = window.location.href;
+
+            const content = document.getElementById('dossier-content');
+            content.innerHTML = `
+                <div class="dossier-header">
+                    <div>
+                        <h2 class="site-title" style="font-size: 1.4rem;">${dossier.fio}</h2>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top:5px;">Карточка верифицированного гражданина</p>
+                    </div>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 5px; text-transform: uppercase;">Ссылка для общего доступа:</p>
+                    <div class="share-box">
+                        <div class="share-link" id="link-text">${shareUrl}</div>
+                        <button class="btn-copy" id="btn-copy-id" onclick="copyLinkToClipboard('${shareUrl}')">Копировать</button>
+                    </div>
+                </div>
+
+                ${renderInfoRow('Возраст', dossier.age)}
+                ${renderInfoRow('Телефон', dossier.phone)}
+                ${renderInfoRow('Адрес', dossier.address)}
+                ${renderInfoRow('СНИЛС', dossier.snils)}
+                ${renderInfoRow('ИНН', dossier.inn)}
+                ${renderInfoRow('IP-адрес', dossier.ip)}
+                ${renderInfoRow('Telegram', dossier.tg)}
+                ${renderInfoRow('Родственники', dossier.parents)}
+                ${renderInfoRow('Соцсети', dossier.socials)}
+                ${renderInfoRow('Заметки', dossier.info)}
+            `;
+
+            showScreen('screen-view');
+        } catch(e) {
+            handleServerError('network_error');
+        }
+    }
+
+    function copyLinkToClipboard(text) {
+        const btn = document.getElementById('btn-copy-id');
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.setAttribute('readonly', '');
+        el.style.position = 'absolute';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        el.setSelectionRange(0, 99999);
+        
+        try {
+            document.execCommand('copy');
+            btn.innerText = 'Скопировано!';
+            btn.style.background = '#1a5c20';
+        } catch (err) {
+            btn.innerText = 'Ошибка';
+        }
+        
+        document.body.removeChild(el);
+        setTimeout(() => {
+            if(btn) {
+                btn.innerText = 'Копировать';
+                btn.style.background = '#222';
+            }
+        }, 2000);
+    }
+
+    function renderInfoRow(label, value) {
+        if (!value) return '';
+        return `<div class="info-row"><span>${label}:</span> <strong>${value}</strong></div>`;
+    }
+
+    function cleanUrlAndGoHome() {
+        window.location.hash = '';
+        showScreen('screen-main');
+    }
+
+    /* ЗАЩИТА КОНТЕНТА ОТ КОПИРОВАНИЯ И СНЯТИЯ ЭКРАНА */
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', function(e) {
+        if (e.key === "F12") { e.preventDefault(); return false; }
+        if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C' || e.key === 'i' || e.key === 'j' || e.key === 'c')) { e.preventDefault(); return false; }
+        if (e.ctrlKey && (e.key === 'U' || e.key === 'u')) { e.preventDefault(); return false; }
+        if (e.ctrlKey && (e.key === 'C' || e.key === 'c' || e.key === 'S' || e.key === 's' || e.key === 'P' || e.key === 'p')) { e.preventDefault(); return false; }
+    });
+    window.addEventListener('blur', () => { document.body.style.filter = 'blur(15px)'; });
+    window.addEventListener('focus', () => { document.body.style.filter = 'none'; });
+    setInterval(function() {
+        function d(i) { if (("" + i / i).length !== 1 || i % 20 === 0) { (function() {}).constructor("debugger")(); } else { debugger; } d(++i); }
+        try { d(0); } catch(e) {}
+    }, 1000);
+</script>
+</body>
+</html>
